@@ -1,0 +1,1 @@
+-- AskMyData AI Database Schema (Placeholder)

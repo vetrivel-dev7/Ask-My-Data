@@ -1,0 +1,1 @@
+-- AskMyData AI Read-Only User Setup (Placeholder)
