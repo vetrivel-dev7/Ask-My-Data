@@ -144,7 +144,6 @@ export const validateSQL = (sql) => {
 export const getSecurityStatus = () => {
     return {
         mode: 'Read-only',
-        allowedTables: [...ALLOWED_TABLES],
         sqlValidationEnabled: true,
     }
 }
