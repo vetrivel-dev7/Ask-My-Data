@@ -8,6 +8,40 @@ const parser = new sqlParser.Parser()
 const MAX_ROWS = 100
 const QUERY_TIMEOUT = 10000
 
+// Apply row limit to the final SELECT in a UNION query
+const applyRowLimit = (node) => {
+    if (!node || typeof node !== 'object') {
+        throw new Error('Invalid SQL query structure')
+    }
+
+    if (node._next) {
+        applyRowLimit(node._next)
+        return
+    }
+
+    if (!node.limit) {
+        node.limit = {
+            seperator: '',
+            value: [
+                {
+                    type: 'number',
+                    value: MAX_ROWS,
+                },
+            ],
+        }
+    } else {
+        const existingLimit = Number(node.limit.value?.[0]?.value)
+
+        if (!Number.isFinite(existingLimit) || existingLimit < 0) {
+            throw new Error('Invalid SQL row limit')
+        }
+
+        if (existingLimit > MAX_ROWS) {
+            node.limit.value[0].value = MAX_ROWS
+        }
+    }
+}
+
 export const executeSQL = async (sql) => {
     const validation = validateSQL(sql)
 
@@ -20,28 +54,11 @@ export const executeSQL = async (sql) => {
             database: 'MySQL',
         })
 
-        // Enforce maximum row limit
-        if (!ast.limit) {
-            ast.limit = {
-                seperator: '',
-                value: [
-                    {
-                        type: 'number',
-                        value: MAX_ROWS,
-                    },
-                ],
-            }
-        } else {
-            const existingLimit = Number(ast.limit.value?.[0]?.value)
-
-            if (!Number.isFinite(existingLimit) || existingLimit < 0) {
-                throw new Error('Invalid SQL row limit')
-            }
-
-            if (existingLimit > MAX_ROWS) {
-                ast.limit.value[0].value = MAX_ROWS
-            }
+        if (Array.isArray(ast) || ast.type !== 'select') {
+            throw new Error('Invalid SQL query structure')
         }
+
+        applyRowLimit(ast)
 
         const limitedSQL = parser.sqlify(ast, {
             database: 'MySQL',
@@ -57,11 +74,13 @@ export const executeSQL = async (sql) => {
             rowCount: rows.length,
             rows,
         }
-    }
-    catch (error) {
+    } catch (error) {
         console.error('SQL execution error:', error.message)
 
-        if (error.message === 'Invalid SQL row limit') {
+        if (
+            error.message === 'Invalid SQL row limit' ||
+            error.message === 'Invalid SQL query structure'
+        ) {
             throw error
         }
 
@@ -74,7 +93,9 @@ export const executeSQL = async (sql) => {
         }
 
         if (error.code === 'ER_NO_SUCH_TABLE') {
-            const tableError = new Error('Requested table does not exist.')
+            const tableError = new Error(
+                'Requested table does not exist.'
+            )
             tableError.statusCode = 400
             throw tableError
         }
@@ -93,5 +114,4 @@ export const executeSQL = async (sql) => {
         databaseError.statusCode = 500
         throw databaseError
     }
-
 }
