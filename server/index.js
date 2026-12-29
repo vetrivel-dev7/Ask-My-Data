@@ -3,7 +3,7 @@ import express from 'express'
 import cors from 'cors'
 import helmet from 'helmet'
 import dotenv from 'dotenv'
-import pool from './config/db.js'
+
 import rateLimit from 'express-rate-limit'
 import queryRoutes from './routes/queryRoutes.js'
 import dashboardRoutes from './routes/dashboardRoutes.js'
@@ -75,25 +75,6 @@ app.get('/api/health', (req, res) => {
     })
 })
 
-
-app.get('/api/db-test', async (req, res) => {
-    try {
-        const [rows] = await pool.query('SELECT 1 AS database_connected')
-
-        res.json({
-            success: true,
-            message: 'MySQL database connected successfully!',
-            database: rows[0],
-        })
-    } catch (error) {
-        console.error('Database connection error:', error.message)
-
-        res.status(500).json({
-            success: false,
-            message: 'Database connection failed',
-        })
-    }
-})
 
 // Handle unknown routes
 app.use((req, res) => {
